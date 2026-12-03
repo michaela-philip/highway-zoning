@@ -3,9 +3,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
+from analysis.lib.data import (
+    load_sample, restrict_to_discretionary, merge_cnn_probs, split_by_candidates, compute_characteristic_access, compute_shares
+)
 
-from analysis.lib.data import load_sample
+from analysis.lib.data import load_sample, merge_cnn_probs
 from helpers.latex_formatting import export_table
+cell_width = 150
+sample = load_sample(cell_width, impute = False)
+sample = merge_cnn_probs(sample, f'predicted_activation-model5_{cell_width}*.csv', dataroot='cnn/')
+
 
 RENAME = {
     'rent': 'Median Rent',
@@ -18,6 +25,8 @@ RENAME = {
     'hwy_40': 'Highway Present (1940)',
     'hwy_59': 'Highway Present (1959)',
     'hwy': 'Highway Constructed (1940-1959)',
+    'logit_normalized': 'Est. Highway Suitability',
+    'pct_res': 'Percent Residential'
 }
 
 
@@ -30,7 +39,7 @@ def group_summary_table(df, group_var, group_labels, rows):
     totals = df.groupby(group_var)['Households'].sum()
 
     table = pd.DataFrame({
-        col_label: [f"\\makecell[tr]{{{means.loc[val, row]:.2f}  ({stds.loc[val, row]:.2f})}}" for row in rows]
+        col_label: [f"\\makecell[tr]{{{means.loc[val, row]:.3f}  ({stds.loc[val, row]:.2f})}}" for row in rows]
         for val, col_label in group_labels.items()
     }, index=rows)
     table.loc['Total Households'] = [f"{totals.loc[val]:.0f}" for val in group_labels]
@@ -38,21 +47,30 @@ def group_summary_table(df, group_var, group_labels, rows):
     return table
 
 
-sample = load_sample().rename(columns=RENAME)
+sample = sample.rename(columns=RENAME)
 sample = sample[sample['zoning_change'] != 1]
 sample = sample.dropna(subset='Residents')
 
 # --- whole-sample summary statistics ---
 whole_sample_rows = ['Residents', 'Households', 'Median Rent', 'Median Home Value', 'Percent Black', 'Share of Black Residents',
-                      'Highway Present (1940)', 'Highway Present (1959)', 'Highway Constructed (1940-1959)',
-                      'Residential']
+                     'Percent Residential',
+                      'Highway Present (1940)', 'Highway Present (1959)', 'Highway Constructed (1940-1959)']
 sum_stats = pd.DataFrame({
     'Mean': sample[whole_sample_rows].mean(),
     'Std': sample[whole_sample_rows].std(),
     'N': sample[whole_sample_rows].count(),
 })
-notes = "This table contains summary statistics for the full sample of grid squares. The table reports the mean, standard deviation, and number of observations for each variable."
+notes = "This table contains summary statistics for the full sample of grid squares. The table reports the mean, standard deviation, " \
+"and number of observations for each variable."
 export_table(sum_stats, caption='Sample Grid Summary Statistics', label='tab:summary_stats', notes = notes)
+
+# --- summary statistics by highway status ---
+highway_rows = ['Residents', 'Households', 'Median Rent', 'Median Home Value', 'Percent Black', 'Share of Black Residents',
+                'Est. Highway Suitability', 'Percent Residential']
+highway_table = group_summary_table(sample, 'Highway Constructed (1940-1959)', {1: 'Highway', 0: 'No Highway'}, highway_rows)
+notes = "This table contains summary statistics for the full sample of grid squares, split by highway status. The table reports the mean and " \
+"standard deviation (in parentheses) for each variable, as well as the total number of households in each highway category."
+export_table(highway_table, caption='Summary Statistics by Highway Status', label='tab:summary_stats_hwy', notes = notes)
 
 # --- summary statistics by zoning designation ---
 zoning_rows = ['Residents', 'Households', 'Median Rent', 'Median Home Value', 'Percent Black', 'Share of Black Residents',

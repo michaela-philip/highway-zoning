@@ -43,19 +43,10 @@ def _scale_bar(ax, length_m, label):
     ax.text(x + length_m / 2, y + 0.015 * (y1 - y0), label, ha='center', va='bottom', fontsize=9)
 
 
-def plot_access_map(sample, grid, value_col, path, colorbar_label, hwy_40 = True, hwy = False,
-                    clip_quantiles=(0.01, 0.99), scale_bar_m=2000, figsize=(6.5, 6.5),
-                    excluded_label='Not in sample'):
-    """
-    Choropleth of `value_col` over the grid squares in `sample` (one city), drawn on top
-    of that city's full `grid` so any squares missing from the sample show up as gray
-    (labeled `excluded_label`) rather than as holes, with pre-1940 highway squares
-    (grid['hwy_40'] == 1) drawn over the top in dark gray for orientation.
-
-    The color scale is clipped at `clip_quantiles` of value_col (with arrows on the
-    colorbar) so a handful of extreme squares don't wash out the rest of the map; pass
-    None to use the full range. Saves to `path` -- use .pdf for a vector figure.
-    """
+def _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40=True, hwy=False,
+                     clip_quantiles=(0.01, 0.99), scale_bar_m=2000,
+                     excluded_label='Not in sample', title=None):
+    """Draw the choropleth onto `ax`, with its own horizontal colorbar. Returns the colorbar."""
     sample = gpd.GeoDataFrame(sample, geometry='geometry', crs=grid.crs)
     vals = sample[value_col]
     if clip_quantiles is None:
@@ -66,34 +57,63 @@ def plot_access_map(sample, grid, value_col, path, colorbar_label, hwy_40 = True
     cmap = LinearSegmentedColormap.from_list('tol_ylorbr', TOL_YLORBR)
     norm = Normalize(vmin=vmin, vmax=vmax)
 
+    excluded = grid[~grid['grid_id'].isin(sample['grid_id'])]
+    if len(excluded):
+        excluded.plot(ax=ax, color=EXCLUDED_GRAY, edgecolor='face', linewidth=0.3)
+    sample.plot(ax=ax, column=value_col, cmap=cmap, norm=norm, edgecolor='face', linewidth=0.3)
+    if hwy_40:
+        grid[grid['hwy_40'] == 1].plot(ax=ax, color=HWY40_GRAY, edgecolor='face', linewidth=0.3)
+    if hwy:
+        grid[grid['hwy'] == 1].plot(ax=ax, color=HWY40_GRAY, edgecolor='face', linewidth=0.3)
+    ax.set_axis_off()
+    ax.set_aspect('equal')
+    if title:
+        ax.set_title(title, fontsize=10)
+    if scale_bar_m:
+        _scale_bar(ax, scale_bar_m, f'{scale_bar_m / 1000:g} km')
+
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+    cbar = ax.figure.colorbar(sm, ax=ax, orientation='horizontal', fraction=0.04, pad=0.02,
+                              aspect=35, extend=extend)
+    cbar.set_label(colorbar_label)
+    cbar.outline.set_linewidth(0.5)
+
+    if hwy_40:
+        handles = [Patch(facecolor=HWY40_GRAY, label='Pre-1940 highway')]
+        if len(excluded):
+            handles.append(Patch(facecolor=EXCLUDED_GRAY, label=excluded_label))
+        ax.legend(handles=handles, loc='lower right', bbox_to_anchor=(1, 1), ncol=2,
+                  frameon=False, fontsize=9)
+    return cbar
+
+
+def plot_access_map(sample, grid, value_col, path, colorbar_label, hwy_40=True, hwy=False,
+                    clip_quantiles=(0.01, 0.99), scale_bar_m=2000, figsize=(6.5, 6.5),
+                    excluded_label='Not in sample'):
+    """Single-map version, same signature as before."""
     with matplotlib.rc_context(FIG_RC):
         fig, ax = plt.subplots(figsize=figsize)
-        excluded = grid[~grid['grid_id'].isin(sample['grid_id'])]
-        if len(excluded):
-            excluded.plot(ax=ax, color=EXCLUDED_GRAY, edgecolor='face', linewidth=0.3)
-        sample.plot(ax=ax, column=value_col, cmap=cmap, norm=norm, edgecolor='face', linewidth=0.3)
-        # pre-1940 highways drawn on top, for orientation
-        if hwy_40 == True:
-            grid[grid['hwy_40'] == 1].plot(ax=ax, color=HWY40_GRAY, edgecolor='face', linewidth=0.3)
-        if hwy == True:
-            grid[grid['hwy'] == 1].plot(ax=ax, color=HWY40_GRAY, edgecolor='face', linewidth=0.3)
-        ax.set_axis_off()
-        ax.set_aspect('equal')
-        if scale_bar_m:
-            _scale_bar(ax, scale_bar_m, f'{scale_bar_m / 1000:g} km')
+        _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40, hwy,
+                         clip_quantiles, scale_bar_m, excluded_label)
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        fig.savefig(path, bbox_inches='tight', dpi=300)
+        plt.close(fig)
 
-        sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
-        cbar = fig.colorbar(sm, ax=ax, orientation='horizontal', fraction=0.04, pad=0.02,
-                            aspect=35, extend=extend)
-        cbar.set_label(colorbar_label)
-        cbar.outline.set_linewidth(0.5)
 
-        if hwy_40 == True:
-            handles = [Patch(facecolor=HWY40_GRAY, label='Pre-1940 highway')]
-            if len(excluded):
-                handles.append(Patch(facecolor=EXCLUDED_GRAY, label=excluded_label))
-            ax.legend(handles=handles, loc='lower right', bbox_to_anchor=(1, 1), ncol=2, frameon=False, fontsize=9)
-
+def plot_access_maps_side_by_side(sample, grid, left, right, path, hwy_40=True, hwy=False,
+                                  clip_quantiles=(0.01, 0.99), scale_bar_m=2000,
+                                  figsize=(11, 6), excluded_label='Not in sample'):
+    """
+    Two maps of the same city in one figure. `left` and `right` are dicts with keys
+    'value_col', 'colorbar_label', and optionally 'title'. Each panel gets its own
+    color scale and colorbar.
+    """
+    with matplotlib.rc_context(FIG_RC):
+        fig, axes = plt.subplots(1, 2, figsize=figsize)
+        for ax, spec in zip(axes, (left, right)):
+            _draw_access_map(ax, sample, grid, spec['value_col'], spec['colorbar_label'],
+                             hwy_40, hwy, clip_quantiles, scale_bar_m, excluded_label,
+                             title=spec.get('title'))
         os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
         fig.savefig(path, bbox_inches='tight', dpi=300)
         plt.close(fig)
