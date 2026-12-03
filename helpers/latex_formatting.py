@@ -56,11 +56,11 @@ def format_regression_results(results, r2_label=None, x_vars=None, columns=None)
     df = df.drop(index=[i for i in ('Intercept', 'const') if i in df.index])
 
     def sig_coef(row):
-        if row['pvalue'] < 0.001:
+        if row['pvalue'] < 0.01:
             return f"{row['coef']:.3f}{{***}}"
-        elif row['pvalue'] < 0.01:
-            return f"{row['coef']:.3f}{{**}}"
         elif row['pvalue'] < 0.05:
+            return f"{row['coef']:.3f}{{**}}"
+        elif row['pvalue'] < 0.1:
             return f"{row['coef']:.3f}{{*}}"
         else:
             return f"{row['coef']:.3f}"
