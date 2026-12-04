@@ -67,7 +67,7 @@ export_table(sum_stats, caption='Sample Grid Summary Statistics', label='tab:sum
 # --- summary statistics by highway status ---
 highway_rows = ['Residents', 'Households', 'Median Rent', 'Median Home Value', 'Percent Black', 'Share of Black Residents',
                 'Est. Highway Suitability', 'Percent Residential']
-highway_table = group_summary_table(sample, 'Highway Constructed (1940-1959)', {1: 'Highway', 0: 'No Highway'}, highway_rows)
+highway_table = group_summary_table(sample, 'Highway Constructed (1940-1959)', {1: 'Highway Constructed (1940-1959)', 0: 'No Highway Constructed (1940-1959)'}, highway_rows)
 notes = "This table contains summary statistics for the full sample of grid squares, split by highway status. The table reports the mean and " \
 "standard deviation (in parentheses) for each variable, as well as the total number of households in each highway category."
 export_table(highway_table, caption='Summary Statistics by Highway Status', label='tab:summary_stats_hwy', notes = notes)
