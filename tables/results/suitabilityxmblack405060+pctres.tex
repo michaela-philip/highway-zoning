@@ -1,0 +1,25 @@
+\begin{table}[h]
+\centering
+\caption{Logistic Regression: Highway Suitability, Majority Black status, and Percent Residential}
+\label{tab:results/suitabilityxmblack405060+pctres}
+\begin{threeparttable}
+\begin{tabular*}{1.0\textwidth}{@{\extracolsep{\fill}}l*{3}{r}}
+\toprule
+Dependent variable: & \multicolumn{3}{c}{Highway Placement} \\
+\cmidrule(lr){2-4}
+ & 40\% Black & 50\% Black & 60\% Black \\
+\midrule
+Est. Highway Suitability & \makecell[tr]{1.580{***} \\ (0.198)} & \makecell[tr]{1.574{***} \\ (0.197)} & \makecell[tr]{1.579{***} \\ (0.195)} \\
+Majority Black & \makecell[tr]{-1.645{***} \\ (0.561)} & \makecell[tr]{-1.477{***} \\ (0.543)} & \makecell[tr]{-1.421{**} \\ (0.557)} \\
+Est. Highway Suitability x Majority Black & \makecell[tr]{0.603{*} \\ (0.358)} & \makecell[tr]{0.576{*} \\ (0.349)} & \makecell[tr]{0.553 \\ (0.371)} \\
+Percent Residential & \makecell[tr]{-1.373{***} \\ (0.420)} & \makecell[tr]{-1.358{***} \\ (0.417)} & \makecell[tr]{-1.344{***} \\ (0.413)} \\
+Log(Value) & \makecell[tr]{0.145{**} \\ (0.057)} & \makecell[tr]{0.148{***} \\ (0.056)} & \makecell[tr]{0.148{***} \\ (0.056)} \\
+Log(Rent) & \makecell[tr]{-0.017 \\ (0.119)} & \makecell[tr]{0.003 \\ (0.122)} & \makecell[tr]{0.014 \\ (0.126)} \\
+Percent Owner-Occupied & \makecell[tr]{-0.022{***} \\ (0.006)} & \makecell[tr]{-0.021{***} \\ (0.006)} & \makecell[tr]{-0.021{***} \\ (0.006)} \\
+Log(Number of Residents) & \makecell[tr]{-0.193 \\ (0.132)} & \makecell[tr]{-0.204 \\ (0.132)} & \makecell[tr]{-0.208 \\ (0.132)} \\
+R-squared & 0.276 & 0.273 & 0.272 \\
+Observations & 5236 & 5236 & 5236 \\
+\bottomrule
+\end{tabular*}
+\end{threeparttable}
+\end{table}
