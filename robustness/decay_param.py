@@ -6,16 +6,13 @@ import statsmodels.api as sm
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from analysis.lib.data import (
-    load_sample, restrict_to_discretionary, merge_cnn_probs, split_by_candidates, compute_characteristic_access, assign_highway_exposure, widen_highways, city_specific_shares, compute_shares, high_access_indicator
+    load_sample, restrict_to_discretionary, merge_cnn_probs, split_by_candidates, compute_characteristic_access, compute_shares
 )
-from analysis.lib.bootstrap import bootstrap_lpm_table, fit_ols
 from analysis.lib.specs import (
-    CONTINUOUS_EXPOSURE, HOUSING_VARS, HH_CONTROLS, LOG_DIST_HWY, GEO_CONTROLS, CNN_LOGIT, RESIDENTIAL, HWY_ACCESS,
-    build_spec, leaveout_except, core_spec, sweep_interactions_spec, black_definition_note,
+    Spec, interact, cross, labels, leaveout_except, percentile_levels,
+    RES, DEM_ACCESS, ANY_BLACK, SUIT, CNN_LOGIT, HOUSING_VARS, HH_CONTROLS, LOG_DIST_HWY, GEO_CONTROLS, HWY_ACCESS, PCT_RES, MBLACK_MEAN_SHARE,
 )
-from analysis.lib.marginal_effects import (
-    export_predicted_outcomes_table, predicted_outcomes_from_fit, predicted_outcomes_by_stratum_from_fit, export_predicted_outcomes_table
-)
+
 from analysis.lib.estimators import (fit_ppml_conley, fit_ppml_firth, fit_ppml_firth_conley, fit_logit_firth_conley)
 from data_code.candidates import get_candidate_dict
 from helpers.latex_formatting import export_single_regression, export_multiple_regressions, format_regression_results, export_single_regression
@@ -44,8 +41,8 @@ ind_sample = compute_shares(ind_sample)
 knot = ind_sample.loc[ind_sample['hwy'] == 1, 'logit_normalized'].quantile(0.75)
 ind_sample['logit_above_knot'] = np.maximum(0, ind_sample['logit_normalized'] - knot)
 
-decay_m = {300: None, 600: None, 1200: None, 1800: None}
-for decay in [300, 600, 1200, 1800]:
+decay_m = {600: None, 900: None, 1200: None, 1800: None}
+for decay in [600, 900, 1200, 1800]:
 
     ind_sample = compute_characteristic_access(ind_sample, 'share_black', 'dem_access', decay_m = decay, max_dist_m = 3000)
     for city in ind_sample['city'].unique():
@@ -53,19 +50,25 @@ for decay in [300, 600, 1200, 1800]:
         city_std = ind_sample.loc[ind_sample['city'] == city, 'dem_access'].std()
         ind_sample.loc[ind_sample['city'] == city, 'dem_access'] = (ind_sample.loc[ind_sample['city'] == city, 'dem_access'] - city_mean)/ city_std
 
-    CORE = core_spec(ind_sample, 'dem_access')
-    LOGIT_INTERACTIONS = sweep_interactions_spec(ind_sample, 'dem_access', 'logit_above_knot', 'High Suitability')
-    x_vars, columns = build_spec(ind_sample, CORE, CNN_LOGIT, LOGIT_INTERACTIONS, HOUSING_VARS, LOG_DIST_HWY, HH_CONTROLS, GEO_CONTROLS, HWY_ACCESS, include_city_dummies=False)
-    model_decay = fit_logit_firth_conley(ind_sample, x_vars, columns, y_var='hwy', cutoff_m=1500)
-    table_decay = format_regression_results(model_decay)
-    decay_m[decay] = table_decay
-    
-keep = [label for _, label in CORE + CNN_LOGIT + LOGIT_INTERACTIONS]
-notes = "Estimates from a Firth's bias-reduced logistic regression model of an indicator for highway construction from 1940-1959 on the covariates listed, as well as controls for housing, geographic, and demographic characteristics. The sample is restricted to squares that are outside the highway corridor. Residential is a binary variable indicating whether 75\\% or more of the square is zoned for residential use. " \
-"Exposure to Black Population is a location-specific weighted average of the share of Black residents in each square. Weights are computed by an exponential decay function of the straight-line distance between squares and set to zero beyond a distance of 3,000 meters. Each column represents a separate regression estimated with a different decay parameter. " \
+    CORE = interact(SUIT, DEM_ACCESS)
+    CONTROLS = [HOUSING_VARS, LOG_DIST_HWY, HH_CONTROLS, GEO_CONTROLS, HWY_ACCESS]
+    spec_decay = Spec(CORE, PCT_RES, CONTROLS)
+    fit_decay = fit_logit_firth_conley(ind_sample, spec_decay, y_var='hwy', cutoff_m=1500)
+    results_decay = format_regression_results(fit_decay)
+    decay_m[decay] = results_decay
+
+
+keep = labels(CORE, PCT_RES, HOUSING_VARS, HH_CONTROLS)
+notes = "Estimates from a Firth's bias-reduced logistic regression model of an indicator for highway construction from 1940-1959 on the covariates listed, " \
+"as well as controls for housing, geographic, and demographic characteristics. The sample is restricted to squares that are outside the highway corridor.  " \
+"Highway Suitability is a logit value estimated for each square by a convolutional neural network based on geographical and geological factors. " \
+"Percent Residential is a measure of the proportion of the total area of each square that is zoned for residential use. " \
+"Exposure to Black Population is a location-specific weighted average of the share of Black residents in each square. " \
+"Weights are computed by an exponential decay function of the straight-line distance between squares and set to zero beyond a distance of 3,000 meters. " \
+"Each column represents a separate regression estimated with a different decay parameter. " \
 "This measure is normalized within each city to account for city-level differences in Black population and concentration. " \
 "Standard errors, reported in parenthesis, are \\textcite{conley_gmm_1999} spatial HAC standard errors with a 1,500-meter distance cutoff. *** p < 0.01, ** p < 0.05, * p < 0.1" 
-export_multiple_regressions(decay_m, caption = 'Robustness Check: Varying Decay Parameters for Exposure to Black Population', label = 'tab:robustness/decay_parameter', leaveout = leaveout_except(columns, keep = keep), notes = notes)
+export_multiple_regressions(decay_m, caption = 'Robustness Check: Varying Decay Parameters for Exposure to Black Population', label = 'tab:robustness/decay_parameter', leaveout = leaveout_except(spec_decay.columns, keep = keep), notes = notes)
 
 
 # x_vars, columns = build_spec(ind_sample, CORE, CNN_LOGIT, HOUSING_VARS, LOG_DIST_HWY, HH_CONTROLS, GEO_CONTROLS, HWY_ACCESS, include_city_dummies=False)
