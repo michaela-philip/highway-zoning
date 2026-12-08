@@ -4,7 +4,7 @@ import geopandas as gpd
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import LinearSegmentedColormap, Normalize, SymLogNorm, PowerNorm, BoundaryNorm
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
@@ -31,6 +31,9 @@ FIG_RC = {
     'pdf.fonttype': 42,
 }
 
+def trimmed_cmap(name, lo=0.2, hi=0.85):
+    base = matplotlib.colormaps[name]
+    return LinearSegmentedColormap.from_list(f'{name}_trim', base(np.linspace(lo, hi, 256)))
 
 def _scale_bar(ax, length_m, label):
     """Plain black scale bar in the lower-left corner; assumes a projected CRS in meters
@@ -45,7 +48,7 @@ def _scale_bar(ax, length_m, label):
 
 def _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40=True, hwy=False,
                      clip_quantiles=(0.01, 0.99), scale_bar_m=2000,
-                     excluded_label='Not in sample', title=None):
+                     excluded_label='Not in sample', title=None, nonlinearcmap = False):
     """Draw the choropleth onto `ax`, with its own horizontal colorbar. Returns the colorbar."""
     sample = gpd.GeoDataFrame(sample, geometry='geometry', crs=grid.crs)
     vals = sample[value_col]
@@ -54,8 +57,18 @@ def _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40=True, h
     else:
         vmin, vmax = vals.quantile(list(clip_quantiles))
         extend = 'both'
-    cmap = LinearSegmentedColormap.from_list('tol_ylorbr', TOL_YLORBR)
-    norm = Normalize(vmin=vmin, vmax=vmax)
+    cmap = trimmed_cmap('Purples')
+    if nonlinearcmap == 'quantile':
+        edges = np.unique(vals.quantile(np.linspace(0, 1, 8)))   # 7 classes
+        norm = BoundaryNorm(edges, cmap.N)
+        extend = 'neither'
+    elif nonlinearcmap == 'power':
+        norm = PowerNorm(gamma=0.4, vmin=vmin, vmax=vmax)
+    elif nonlinearcmap:   # True -> symlog
+        norm = SymLogNorm(linthresh=0.01, vmin=vmin, vmax=vmax)
+    else:
+        cmap = LinearSegmentedColormap.from_list('tol_ylorbr', TOL_YLORBR)
+        norm = Normalize(vmin=vmin, vmax=vmax)
 
     excluded = grid[~grid['grid_id'].isin(sample['grid_id'])]
     if len(excluded):
@@ -89,12 +102,12 @@ def _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40=True, h
 
 def plot_access_map(sample, grid, value_col, path, colorbar_label, hwy_40=True, hwy=False,
                     clip_quantiles=(0.01, 0.99), scale_bar_m=2000, figsize=(6.5, 6.5),
-                    excluded_label='Not in sample'):
+                    nonlinearcmap=False, excluded_label='Not in sample'):
     """Single-map version, same signature as before."""
     with matplotlib.rc_context(FIG_RC):
         fig, ax = plt.subplots(figsize=figsize)
         _draw_access_map(ax, sample, grid, value_col, colorbar_label, hwy_40, hwy,
-                         clip_quantiles, scale_bar_m, excluded_label)
+                         clip_quantiles, scale_bar_m, excluded_label, nonlinearcmap=nonlinearcmap)
         os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
         fig.savefig(path, bbox_inches='tight', dpi=300)
         plt.close(fig)
@@ -112,8 +125,9 @@ def plot_access_maps_side_by_side(sample, grid, left, right, path, hwy_40=True, 
         fig, axes = plt.subplots(1, 2, figsize=figsize)
         for ax, spec in zip(axes, (left, right)):
             _draw_access_map(ax, sample, grid, spec['value_col'], spec['colorbar_label'],
-                             hwy_40, hwy, clip_quantiles, scale_bar_m, excluded_label,
-                             title=spec.get('title'))
+                              hwy_40, hwy, clip_quantiles, scale_bar_m, excluded_label,
+                             title=spec.get('title'),
+                             nonlinearcmap = spec.get('nonlinearcmap', False))
         os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
         fig.savefig(path, bbox_inches='tight', dpi=300)
         plt.close(fig)
@@ -252,7 +266,7 @@ def plot_effect_curves(fit, df, comparison, sweep_var, values=None, hold=None, e
 
 def plot_predicted_curves(fit, df, effect, sweep_var, effect_levels=None, values=None, hold=None,
                           eval_at='ame', path=None, xlabel=None, ylabel=None, title=None,
-                          ci=True, show_gap=False, percent_x=False, figsize=None):
+                          ci=True, show_gap=False, percent_x=False, figsize=None, percentile_ticks = None):
     """
     Plot the predicted outcome at each of two levels of `effect` as two lines over a
     continuous `sweep_var` on the x-axis, so the vertical gap between the lines is the
@@ -308,6 +322,13 @@ def plot_predicted_curves(fit, df, effect, sweep_var, effect_levels=None, values
             ax.spines[side].set_visible(False)
         if percent_x:
             ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        if percentile_ticks is not None:
+            pos = df[sweep_var.var].quantile(np.asarray(percentile_ticks) / 100).to_numpy()
+            keep = (pos >= values[0]) & (pos <= values[-1])
+            pos, labs = pos[keep], np.asarray(percentile_ticks)[keep]
+            pos, idx = np.unique(pos, return_index=True)   # drop ticks that collapse onto one value
+            ax.set_xticks(pos)
+            ax.set_xticklabels([f'{int(p)}th' for p in labs[idx]])
 
     with matplotlib.rc_context(FIG_RC):
         if show_gap:
@@ -337,7 +358,9 @@ def plot_predicted_curves(fit, df, effect, sweep_var, effect_levels=None, values
             bot.set_title(f'{n0} − {n1}', fontsize=10, loc='left')
             bot.set_ylabel('Difference')
             fig.align_ylabels([top, bot])
-        (bot if show_gap else top).set_xlabel(xlabel or sweep_var.label)
+        default_xlabel = (f'{sweep_var.label} (percentile)' if percentile_ticks is not None
+                          else sweep_var.label)
+        (bot if show_gap else top).set_xlabel(xlabel or default_xlabel)
 
         if path is None:
             return fig
