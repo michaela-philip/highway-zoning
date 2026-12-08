@@ -112,7 +112,7 @@ export_predicted_outcomes_table(outcomes1, caption = "Average Predicted Probabil
                          label = 'tab:predicted_outcomes/suitabilityxblackshare', notes = notes, widthmultiplier = 1)
 
 # predicted probabilities for spec 2 with sweep
-SWEEP = Sweep(PCT_RES, levels = {'0\\%': 0, '25\\%': 0.25, '50\\%': 0.5, '75\\%': 0.75, '100\\%': 1.0})
+SWEEP = Sweep(PCT_RES, levels = {'0\\%': 0, '25\\%': 25, '50\\%': 50, '75\\%': 75, '100\\%': 100})
 outcomes2 = predicted_outcomes(fit2, ind_sample, SUITABILITY, columns = SWEEP)
 notes = "Average predicted probabilities of highway placement from the Firth's bias-reduced logistic regression in column 2 of " \
 "Table \\ref{tab:results/suitabilityxblackshare+pctres}. " \
