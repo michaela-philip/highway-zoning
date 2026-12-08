@@ -32,6 +32,7 @@ def load_sample(size=150, impute = False):
     df['Residentialxlog_numprec'] = df['Residential'] * df['log_numprec']
     df['log_black_residents'] = np.log((df['numprec'] * df['pct_black']) + 0.00001)
     df['owner'] = 100 * df['owner']
+    df['pct_res'] = 100 * df['pct_res']
     df['Residential'] = np.where(df['pct_res'] >= 0.75, 1, 0)
 
     df['slope'] = 100 * df['slope']  # convert to percent slope
