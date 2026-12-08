@@ -1,0 +1,30 @@
+\begin{table}[h]
+\centering
+\caption{Predicted Probabilities across Highway Suitability Percentiles: Exposure to Black Residents using Percent Black}
+\label{tab:predicted_outcomes/blackpct_suitabilitysweep}
+\begin{threeparttable}
+\begin{tabular*}{1\textwidth}{@{\extracolsep{\fill}}lr@{\hspace{1.2em}}r@{\hspace{1.2em}}r@{\hspace{1.2em}}r@{\hspace{1.2em}}r@{\hspace{1.2em}}r@{\hspace{1.2em}}r@{\hspace{1.2em}}}
+\toprule
+ & \multicolumn{7}{c}{Est. Highway Suitability (Percentile)} \\
+\cmidrule(l){2-8}
+ & 25th & 50th & 75th & 80th & 85th & 90th & 95th \\
+\midrule
+\textit{Panel A: Predicted Probability} & & & & & & & \\
+\addlinespace[2pt]
+Black & 0.016 & 0.074 & 0.150 & 0.175 & 0.218 & 0.274 & 0.361 \\
+ & (0.004) & (0.016) & (0.032) & (0.038) & (0.047) & (0.059) & (0.074) \\[4pt]
+White & 0.021 & 0.067 & 0.114 & 0.129 & 0.154 & 0.186 & 0.237 \\
+ & (0.008) & (0.021) & (0.036) & (0.041) & (0.048) & (0.058) & (0.074) \\[4pt]
+\midrule
+\textit{Panel B: Effect} & & & & & & & \\
+\addlinespace[2pt]
+\textbf{Effect} & \textbf{$-$0.006} & \textbf{0.007} & \textbf{0.036} & \textbf{0.046} & \textbf{0.064} & \textbf{0.088}\rlap{$^{*}$} & \textbf{0.124}\rlap{$^{**}$} \\
+(Black $-$ White) & (0.008) & (0.021) & (0.032) & (0.036) & (0.041) & (0.048) & (0.058) \\
+\bottomrule
+\end{tabular*}
+\begin{tablenotes}[flushleft]
+\footnotesize
+\item Average predicted probabilities of highway placement from the Firth's bias-reduced logistic regression in Table \ref{tab:results/suitabilityxblackpct+pctres}. These probabilities are calculated by holding all covariates except for Highway Suitability and Exposure to Black Residents at their observed values. Exposure to Black Residents is calculated using the proportion of each square's population that is Black. Fourteen sets of counterfactuals are performed as follows: Black (White) areas set Exposure to Black Residents to its 75th (25th) percentile; Suitability is set to the percentile values noted in each column. Predicted probabilities are averaged across observations for each counterfactual. Standard errors are computed via the delta method from the spatial variance-covariance matrix and reported in parenthesis. P-values are only denoted for the differences reported in Panel B. *** p < 0.01, ** p < 0.05, * p < 0.1
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
