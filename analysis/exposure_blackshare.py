@@ -179,7 +179,8 @@ export_predicted_outcomes_table(outcomes3, caption = "Predicted Probabilities: T
                         label = 'tab:predicted_outcomes/suitabilityxblacksharexpctres', notes = notes, widthmultiplier = 1)
 
 # graph predicted probabilities with dem_access on x-axis
-plot_predicted_curves(fit2, ind_sample, SUIT, sweep_var = DEM_ACCESS, effect_levels = suit_levels, path = 'figures/prob_curves_suitabilityxblackshare')
+plot_predicted_curves(fit2, ind_sample, SUIT, sweep_var = DEM_ACCESS, effect_levels = suit_levels, 
+                    path = 'figures/prob_curves_suitabilityxblackshare', percentile_ticks = [25, 50, 75, 90, 95])
 export_figure_tex('figures/prob_curves_suitabilityxblackshare', label = 'fig:prob_curves_suitabilityxblackshare', 
                   caption = 'Highway Likelihood by Exposure to Black Residents: High Suitability vs. Low Suitability Areas')
 
